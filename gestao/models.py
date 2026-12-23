@@ -1,21 +1,19 @@
 from django.core.exceptions import ValidationError
 from django.db import models
-from datetime import timedelta
+
 
 class Casa(models.Model):
-
     nome = models.CharField(max_length=100, unique=True)
     capacidade = models.PositiveIntegerField()
     ativa = models.BooleanField(default=True)
     motivo_inativacao = models.TextField(blank=True)
     permite_noturno = models.BooleanField(default=False)
 
-
     def __str__(self):
         return self.nome
 
-class Cliente(models.Model):
 
+class Cliente(models.Model):
     class Origem(models.TextChoices):
         INSTAGRAM = 'instagram', 'Instagram'
         INDICACAO = 'indicacao', 'Indicação'
@@ -23,7 +21,6 @@ class Cliente(models.Model):
         GOOGLE = 'google', 'Google'
         RECORRENTE = 'recorrente', 'Cliente recorrente'
         OUTROS = 'outros', 'Outros'
-
 
     nome = models.CharField(max_length=150)
     telefone = models.CharField(max_length=20)
@@ -35,6 +32,7 @@ class Cliente(models.Model):
 
     def __str__(self):
         return self.nome
+
 
 class Reserva(models.Model):
     class Status(models.TextChoices):
@@ -48,6 +46,11 @@ class Reserva(models.Model):
                               choices=Status.choices,
                               default=Status.PENDENTE
                               )
+    STATUS_QUE_BLOQUEIAM = {
+        Status.PENDENTE,
+        Status.CONFIRMADA,
+        Status.CONCLUIDA
+    }
 
     class Modalidade(models.TextChoices):
         DIURNA = 'diurna', 'Diurna'
@@ -58,8 +61,6 @@ class Reserva(models.Model):
         max_length=15,
         choices=Modalidade.choices,
     )
-
-
 
     cliente = models.ForeignKey(
         Cliente,
@@ -84,6 +85,7 @@ class Reserva(models.Model):
         decimal_places=2
     )
 
+
     data_inicio = models.DateTimeField()
     data_fim = models.DateTimeField()
     observacoes = models.TextField(blank=True)
@@ -91,54 +93,58 @@ class Reserva(models.Model):
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
 
+
+
     def __str__(self):
         return (
             f'Reserva #{self.id} - {self.casa.nome} ({self.data_inicio}) a '
             f'{self.data_fim}'
         )
 
+
+
     # Método utilizado para validar os dados do modelo.
     def clean(self):
-        #Validade do período e datas preenchidas
+
+        if self.status not in Reserva.STATUS_QUE_BLOQUEIAM:
+            return
+
+        # Validade do período e datas preenchidas
         if self.data_inicio and self.data_fim:
             if self.data_fim <= self.data_inicio:
                 raise ValidationError(
                     'O término da reserva deve ser posterior ao início.'
                 )
-        #Validade se casa está selecionada e ativa.
+
+        # Validade se casa está selecionada e ativa.
         if self.casa_id and not self.casa.ativa:
-            raise ValidationError (
+            raise ValidationError(
                 f'A casa não está ativa devido {self.casa.motivo_inativacao}.'
             )
 
-        #Verificar se a modalidade é permitida para aquela casa.
-        if self.casa and not self.casa.permite_noturno:
+        # Verificar se a modalidade é permitida para aquela casa.
+        if self.casa_id and not self.casa.permite_noturno:
             if (self.modalidade == Reserva.Modalidade.NOTURNA
                     or self.modalidade == Reserva.Modalidade.DIA_NOITE):
-                raise ValidationError (
+                raise ValidationError(
                     'A casa não permite esse tipo de modalidade.'
                 )
 
-        if self.casa and self.data_inicio and self.data_fim:
+        if self.casa_id and self.data_inicio and self.data_fim:
             reservas_da_casa = Reserva.objects.filter(casa=self.casa)
             reservas_da_casa = reservas_da_casa.filter(
-                status__in={
-                    Reserva.Status.PENDENTE,
-                    Reserva.Status.CONFIRMADA,
-                    Reserva.Status.CONCLUIDA
-                }
+                status__in = Reserva.STATUS_QUE_BLOQUEIAM
+
             )
             if self.pk:
                 reservas_da_casa = reservas_da_casa.exclude(pk=self.pk)
 
-            #Verificar conflitos de horários.
-            intervalo = timedelta(hours=1)
-            for reserva_existente in reservas_da_casa:
-                antes = self.data_fim <= reserva_existente.data_inicio - intervalo
-                depois = self.data_inicio >= reserva_existente.data_fim + intervalo
-                if not antes and not depois:
-                    raise ValidationError(
-                        'Já existe uma reserva nesse período ou sem o intervalo mínimo de uma hora.'
-                    )
+            conflito = reservas_da_casa.filter(
+                data_inicio__lt=self.data_fim,
+                data_fim__gt=self.data_inicio
+            ).exists()
 
-
+            if conflito:
+                raise ValidationError(
+                    'Já existe uma reserva nesse horário para esta casa.'
+                )
