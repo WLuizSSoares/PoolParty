@@ -1,9 +1,9 @@
 # Diário de Desenvolvimento — PoolParty
 
-## Sessão — 18/12/2026
+## Sessão — 29/12/2026
 
 ### 1. Objetivo
-
+Dividir em métodos pequenos, um por regra o Clean().
 
 ### 2. Atividades realizadas
 
@@ -18,7 +18,7 @@
 
 
 ### 6. Onde parei?
-Descrever exatamente o último ponto trabalhado.
+Adicionei validação de salva guarda para checagem de reserva de status que não bloqueiam horário.
 
 ###7. Próxima sessão
-Qual será minha próxima tarefa?
+Validar os horários de cada modalidade RN-02 e RN-03.

@@ -6,7 +6,7 @@ class Casa(models.Model):
     nome = models.CharField(max_length=100, unique=True)
     capacidade = models.PositiveIntegerField()
     ativa = models.BooleanField(default=True)
-    motivo_inativacao = models.TextField(blank=True)
+    motivo_inativacao = models.TextField(blank=True, default="Manutenção.")
     permite_noturno = models.BooleanField(default=False)
 
     def __str__(self):
@@ -109,14 +109,14 @@ class Reserva(models.Model):
         if self.status not in Reserva.STATUS_QUE_BLOQUEIAM:
             return
 
-        # Validade do período e datas preenchidas
+        # Valida do período e datas preenchidas
         if self.data_inicio and self.data_fim:
             if self.data_fim <= self.data_inicio:
                 raise ValidationError(
                     'O término da reserva deve ser posterior ao início.'
                 )
 
-        # Validade se casa está selecionada e ativa.
+        # Valida se casa está selecionada e ativa.
         if self.casa_id and not self.casa.ativa:
             raise ValidationError(
                 f'A casa não está ativa devido {self.casa.motivo_inativacao}.'
@@ -134,7 +134,6 @@ class Reserva(models.Model):
             reservas_da_casa = Reserva.objects.filter(casa=self.casa)
             reservas_da_casa = reservas_da_casa.filter(
                 status__in = Reserva.STATUS_QUE_BLOQUEIAM
-
             )
             if self.pk:
                 reservas_da_casa = reservas_da_casa.exclude(pk=self.pk)
