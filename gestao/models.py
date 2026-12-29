@@ -109,20 +109,27 @@ class Reserva(models.Model):
         if self.status not in Reserva.STATUS_QUE_BLOQUEIAM:
             return
 
-        # Valida do período e datas preenchidas
+        self.verificar_periodo()
+        self.verificar_casa_ativa()
+        self.verificar_modalidade_permitida()
+        self.verificar_conflito_horario()
+
+
+
+    def verificar_periodo(self):
         if self.data_inicio and self.data_fim:
             if self.data_fim <= self.data_inicio:
                 raise ValidationError(
                     'O término da reserva deve ser posterior ao início.'
                 )
 
-        # Valida se casa está selecionada e ativa.
+    def verificar_casa_ativa(self):
         if self.casa_id and not self.casa.ativa:
             raise ValidationError(
                 f'A casa não está ativa devido {self.casa.motivo_inativacao}.'
             )
 
-        # Verificar se a modalidade é permitida para aquela casa.
+    def verificar_modalidade_permitida(self):
         if self.casa_id and not self.casa.permite_noturno:
             if (self.modalidade == Reserva.Modalidade.NOTURNA
                     or self.modalidade == Reserva.Modalidade.DIA_NOITE):
@@ -130,10 +137,11 @@ class Reserva(models.Model):
                     'A casa não permite esse tipo de modalidade.'
                 )
 
+    def verificar_conflito_horario(self):
         if self.casa_id and self.data_inicio and self.data_fim:
             reservas_da_casa = Reserva.objects.filter(casa=self.casa)
             reservas_da_casa = reservas_da_casa.filter(
-                status__in = Reserva.STATUS_QUE_BLOQUEIAM
+                status__in=Reserva.STATUS_QUE_BLOQUEIAM
             )
             if self.pk:
                 reservas_da_casa = reservas_da_casa.exclude(pk=self.pk)
@@ -147,3 +155,12 @@ class Reserva(models.Model):
                 raise ValidationError(
                     'Já existe uma reserva nesse horário para esta casa.'
                 )
+
+
+
+
+
+
+
+
+
