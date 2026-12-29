@@ -106,14 +106,12 @@ class Reserva(models.Model):
     # Método utilizado para validar os dados do modelo.
     def clean(self):
 
-        if self.status not in Reserva.STATUS_QUE_BLOQUEIAM:
-            return
-
         self.verificar_periodo()
         self.verificar_casa_ativa()
         self.verificar_modalidade_permitida()
-        self.verificar_conflito_horario()
 
+        if self.status in Reserva.STATUS_QUE_BLOQUEIAM:
+            self.verificar_conflito_horario()
 
 
     def verificar_periodo(self):
